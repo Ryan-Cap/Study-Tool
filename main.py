@@ -4,10 +4,11 @@ from dataclasses import dataclass
 
 hide_debug_information()
 set_website_title("Study Tool")
+set_website_style("pico")
 set_site_information(author = "Ryan Caputo",
                      description = "A study tool that I built in Drafter. No AI was used.",
-                     sources = [""],
-                     planning = [""],
+                     sources = "Drafter documentation, previous assignments.",
+                     planning = "All planning can be found in the repository's docx files.",
                      links = "https://github.com/Ryan-Cap/Study-Tool")
 
 
@@ -18,8 +19,8 @@ class Concept:
     Used in a Set.
     
     Attributes:
-        term (str): The term of the concept, inputted by the user.
-        definition (str): The definition of the term, inputted by the user.
+        term (str): The term of the concept, entered by the user.
+        definition (str): The definition of the term, entered by the user.
     """
     term: str
     definition: str
@@ -30,7 +31,7 @@ class Set:
     A study set. The study tool allows the user to create sets.
     
     Attributes:
-        title (str): The title of the set, inputted by the user.
+        title (str): The title of the set, entered by the user.
         concepts (list[Concept]): The list of concepts within the set.
     """
     title: str
@@ -64,14 +65,16 @@ def index(state: State) -> Page:
         Page: The main page of the study tool.
     """
     return Page(state, [
-        "Welcome!",
+        Header("Welcome!"),
+        "\n",
         Button("Create a set", "create_title"),
         Button("View sets", "view_page"),
         Button("Study sets", "study_page")])
         
 assert_equal(index(State([], Set("", []), 0, False)), Page(
     State([], Set("", []), 0, False), [
-        "Welcome!",
+        Header("Welcome!"),
+        "\n",
         Button("Create a set", "create_title"),
         Button("View sets", "view_page"),
         Button("Study sets", "study_page")]))
@@ -103,30 +106,39 @@ assert_equal(create_title(State([], Set("", []), 0, False)), Page(
 def create_set(state: State, title: str) -> Page:
     """
     Lets the user create a set.
+    If the set title is blank, then the user will be sent back
+    to the create_title page.
     Args:
         state (State): The current state of the application.
         title (str): The title of the set that the user is creating.
     Returns:
         Page: The page for creating a set.
     """
+    if not title.strip():
+        return Page(state, [
+        "The title cannot be blank!\n",
+        "Enter a title for the set, then click next.",
+        TextBox("title"),
+        Button("Next", "create_set")])
+    
     state.current_set = Set(title, state.current_set.concepts)
     return Page(state, [
-        "Enter a term and definition, then click next.",
+        "Enter a term and definition, then click save.\n",
         "Once you are done making the set, click finish.",
         "\n",
-        "Term", " --> ", TextBox("term"),
-        "Definition", " --> ", TextBox("definition"),
-        Button("Next", "create_concept"),
+        "Term", TextBox("term"),
+        "Definition", TextBox("definition"),
+        Button("Save", "create_concept"),
         Button("Finish", "finish_create")])
 
 assert_equal(create_set(State([], Set("", []), 0, False), "English"), Page(
     State([], Set("English", []), 0, False), [
-        "Enter a term and definition, then click next.",
+        "Enter a term and definition, then click save.\n",
         "Once you are done making the set, click finish.",
         "\n",
-        "Term", " --> ", TextBox("term"),
-        "Definition", " --> ", TextBox("definition"),
-        Button("Next", "create_concept"),
+        "Term", TextBox("term"),
+        "Definition", TextBox("definition"),
+        Button("Save", "create_concept"),
         Button("Finish", "finish_create")]))
 
 
@@ -135,6 +147,7 @@ def create_concept(state: State, term: str, definition: str) -> Page:
     """
     Takes the term and definition entered from the create_set page,
     makes a Concept, then appends it to State's current_set's concepts.
+    If the given term or definition is blank, then the Concept will not be created.
     Args:
         state (State): The current state of the application.
         term (str): The user's entered term.
@@ -143,25 +156,37 @@ def create_concept(state: State, term: str, definition: str) -> Page:
         Page: The create_set page, allowing the user to create multiple
         concepts until they are done.
     """
+    if not term.strip() or not definition.strip():
+        return Page(state, [
+        "Please fill in both the term and definition!\n",
+        "Enter a term and definition, then click save.\n",
+        "Once you are done making the set, click finish.",
+        "\n",
+        "Term", TextBox("term"),
+        "Definition", TextBox("definition"),
+        Button("Save", "create_concept"),
+        Button("Finish", "finish_create")])
+    
     state.current_set.concepts.append(Concept(term, definition))
     return create_set(state, state.current_set.title)
 
 assert_equal(create_concept(State([], Set("English", []), 0, False), "Verb", "an action"), Page(
     State([], Set("English", [Concept("Verb", "an action")]), 0, False), [
-        "Enter a term and definition, then click next.",
+        "Enter a term and definition, then click save.\n",
         "Once you are done making the set, click finish.",
         "\n",
-        "Term", " --> ", TextBox("term"),
-        "Definition", " --> ", TextBox("definition"),
-        Button("Next", "create_concept"),
+        "Term", TextBox("term"),
+        "Definition", TextBox("definition"),
+        Button("Save", "create_concept"),
         Button("Finish", "finish_create")]))
 
     
 @route
 def finish_create(state: State) -> Page:
     """
-    Finishes the creation process by appending the created set to State's
-    list of sets, as long as the set's list of concepts is not empty.
+    Finishes the creation process by appending the created set to state.sets,
+    as long as the set's list of concepts is not empty.
+    Returns the user to the home page.
     Args:
         state (State): The current state of the application.
     Returns:
@@ -172,7 +197,8 @@ def finish_create(state: State) -> Page:
     return index(state)
 
 assert_equal(finish_create(State([], Set("English", [Concept("Verb", "an action")]), 0, False)), index(
-    State([Set("English", [Concept("Verb", "an action")])], Set("English", [Concept("Verb", "an action")]), 0, False)))
+    State([Set("English", [Concept("Verb", "an action")])],
+          Set("English", [Concept("Verb", "an action")]), 0, False)))
     
 
 @route
@@ -208,7 +234,7 @@ assert_equal(view_page(State([], Set("", []), 0, False)), Page(
 @route
 def display_set(state: State, index: int) -> Page:
     """
-    Lets the user view the terms and defintions from the concepts in the
+    Lets the user view the terms and definitions from the concepts in the
     set they selected from view_page.
     Args:
         state (State): The current state of the application.
@@ -217,7 +243,7 @@ def display_set(state: State, index: int) -> Page:
     """
     concepts = ""
     for concept in state.sets[index].concepts:
-        concepts = concepts + "Term: " + concept.term + ", " + "Definition: " + concept.definition + "\n"
+        concepts = concepts + "Term: " + concept.term + " | " + "Definition: " + concept.definition + "\n"
     return Page(state, [
         "Set: ",
         state.sets[index].title,
@@ -226,12 +252,15 @@ def display_set(state: State, index: int) -> Page:
         Button("Home", "index"),
         ])
 
-assert_equal(display_set(State([Set("English", [Concept("Verb", "an action")])], Set("English", [Concept("Verb", "an action")]), 0, False), 0), Page(
-    State([Set("English", [Concept("Verb", "an action")])], Set("English", [Concept("Verb", "an action")]), 0, False), [
+assert_equal(display_set(State([Set("English", [Concept("Verb", "an action")])],
+                               Set("English", [Concept("Verb", "an action")]), 0, False), 0),
+             Page(
+    State([Set("English", [Concept("Verb", "an action")])],
+          Set("English", [Concept("Verb", "an action")]), 0, False), [
         "Set: ",
         "English",
         "\n",
-        "Term: Verb, Definition: an action\n",
+        "Term: Verb | Definition: an action\n",
         Button("Home", "index"),
         ]))
 
@@ -251,6 +280,7 @@ def study_page(state: State) -> Page:
             Button("Return", "index")])
     
     state.concept_index = 0
+    state.is_flipped = False
     set_buttons = []
     set_index = 0
     for a_set in state.sets:
@@ -259,6 +289,11 @@ def study_page(state: State) -> Page:
     return Page(state, [
         "Select a set.",
         *set_buttons])
+
+assert_equal(study_page(State([], Set("", []), 0, False)),
+             Page(State([], Set("", []), 0, False), [
+            "You haven't created any sets yet.",
+            Button("Return", "index")]))
 
 
 @route
@@ -273,26 +308,44 @@ def flashcards(state: State, index: int) -> Page:
     """
     current_set = state.sets[index]
     card_text = current_set.concepts[state.concept_index].term
+    background_color = "blue"
     if state.is_flipped:
         card_text = current_set.concepts[state.concept_index].definition
+        background_color = "crimson"
     return Page(state, [
         "Click on the term/definition to flip!",
         Button("Next", "next_flashcard", Argument("index", index)),
         Button("Home", "index"),
         "\n",
         Div(Button(card_text, "flip_card", Argument("index", index),
+               style_background_color = background_color,
                style_font_size = "30px",
                style_width = "350px", style_height = "350px",
                style_text_align = "center",
                style_justify_content = "center"))
         ])
 
+assert_equal(flashcards(State([Set("English", [Concept("Verb", "an action")])],
+          Set("English", [Concept("Verb", "an action")]), 0, False), 0),
+             Page(State([Set("English", [Concept("Verb", "an action")])],
+          Set("English", [Concept("Verb", "an action")]), 0, False), [
+        "Click on the term/definition to flip!",
+        Button("Next", "next_flashcard", Argument("index", 0)),
+        Button("Home", "index"),
+        "\n",
+        Div(Button("Verb", "flip_card", Argument("index", 0),
+               style_background_color = "blue",
+               style_font_size = "30px",
+               style_width = "350px", style_height = "350px",
+               style_text_align = "center",
+               style_justify_content = "center"))
+        ]))
 
 
 @route
 def flip_card(state: State, index: int) -> Page:
     """
-    Used by the flashcards function to flip a card.
+    Used by the flashcards function to flip a card between its term and definition.
     Args:
         state (State): The current state of the application.
         index (int): The index of the current set.
@@ -301,6 +354,12 @@ def flip_card(state: State, index: int) -> Page:
     """
     state.is_flipped = not state.is_flipped
     return flashcards(state, index)
+
+assert_equal(flip_card(State([Set("English", [Concept("Verb", "an action")])],
+          Set("English", [Concept("Verb", "an action")]), 0, False), 0),
+             flashcards(State([Set("English", [Concept("Verb", "an action")])],
+          Set("English", [Concept("Verb", "an action")]), 0, True), 0))
+
 
 @route
 def next_flashcard(state: State, index: int) -> Page:
@@ -318,6 +377,11 @@ def next_flashcard(state: State, index: int) -> Page:
     state.concept_index = (state.concept_index + 1) % len(state.sets[index].concepts)
     state.is_flipped = False
     return flashcards(state, index)
+
+assert_equal(next_flashcard(State([Set("English", [Concept("Verb", "an action")])],
+          Set("English", [Concept("Verb", "an action")]), 0, False), 0),
+             flashcards(State([Set("English", [Concept("Verb", "an action")])],
+          Set("English", [Concept("Verb", "an action")]), 0, False), 0))
 
 
 start_server(State([], Set("", []), 0, False))
